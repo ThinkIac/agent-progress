@@ -24,7 +24,7 @@ export function createProgressHook(dispatch = dispatchEvent, load = loadPreferen
         abortSignal.removeEventListener('abort', stop)
       }
     },
-    publish: ({ text, deliver }) => deliver(text),
+    publish: ({ text, title, deliver }) => deliver(text, { title }),
   })
 
   return async function handle({ phase, sessionId, pools, objective, iteration, steps, signal, deliver }) {

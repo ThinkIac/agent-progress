@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { OUTPUT_SYSTEM } from '../index.js'
 import { createProgressHook } from '../hooks.js'
 import { activeModels, validatePreferences } from '../preferences.js'
 import { progressSurface } from '../routes.js'
@@ -47,7 +48,7 @@ test('hook faz llm:call na pool selecionada e publica a resposta durante o turno
   assert.equal(event, 'llm:call')
   assert.equal(request.pool, 'primary')
   assert.equal(request.model, 'shared')
-  assert.equal(request.system, input.prompt)
+  assert.equal(request.system, `${input.prompt}\n\n${OUTPUT_SYSTEM}`)
   assert.deepEqual(JSON.parse(request.prompt)[0], { request: 'Atualizar a documentação' })
   assert.ok(JSON.parse(request.prompt).some(item => item.tool === step.tool))
   assert.deepEqual(published, ['Atualização'])
@@ -98,4 +99,15 @@ test('o relógio recebe dez resultados durante a mesma iteração do provider', 
   assert.equal(evidence.at(-1).result, 'resultado 10')
   assert.equal(evidence.at(-1).status, 'failed')
   await handle({ phase: 'finish', sessionId: 'stream' })
+})
+
+
+test('entrega o título separadamente do texto', async () => {
+  const published = []
+  const handle = createProgressHook(async () => ({ success: true, text: '{"title":"Ajuste em validação","text":"Estou verificando o ajuste."}' }), () => ({ ...input, every: 1 }))
+  await handle({ phase: 'start', sessionId: 'title', pools: () => pools, objective: () => 'Ajustar', deliver: (...args) => published.push(args) })
+  await handle({ phase: 'iteration', sessionId: 'title', iteration: 1 })
+  await new Promise(resolve => setImmediate(resolve))
+  assert.deepEqual(published, [['Estou verificando o ajuste.', { title: 'Ajuste em validação' }]])
+  await handle({ phase: 'finish', sessionId: 'title' })
 })

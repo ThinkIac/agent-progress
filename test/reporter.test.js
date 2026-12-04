@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createProgressReporter, DEFAULT_SYSTEM } from '../index.js'
+import { createProgressReporter, DEFAULT_SYSTEM, OUTPUT_SYSTEM } from '../index.js'
 
 test('resume a cada intervalo, com etapas acumuladas e sessões isoladas', async () => {
   const calls = [], messages = []
@@ -15,10 +15,10 @@ test('resume a cada intervalo, com etapas acumuladas e sessões isoladas', async
   await reporter.iteration('a', 2)
   await reporter.iteration('b', 1)
   assert.equal(calls.length, 2)
-  assert.equal(calls[0].system, DEFAULT_SYSTEM)
+  assert.equal(calls[0].system, `${DEFAULT_SYSTEM}\n\n${OUTPUT_SYSTEM}`)
   assert.equal(calls[0].model, 'm')
   assert.deepEqual(JSON.parse(calls[0].prompt), [{ tool: 'ler' }])
-  assert.equal(calls[1].system, 'Personalizado')
+  assert.equal(calls[1].system, `Personalizado\n\n${OUTPUT_SYSTEM}`)
   assert.deepEqual(messages.map(m => m.sessionId), ['a', 'b'])
 })
 
@@ -134,4 +134,16 @@ test('falha no relógio permite nova tentativa e desativado não agenda chamadas
   assert.equal(messages[0].text, 'recuperado')
   reporter.finish('a')
   reporter.finish('off')
+})
+
+
+test('gera título e texto juntos e mantém compatibilidade com resposta simples', async () => {
+  const messages = []
+  const reporter = createProgressReporter({ callModel: async () => ({ success: true, text: JSON.stringify({ title: 'Arquivos conferidos', text: 'Verifiquei os arquivos. Vou aplicar o ajuste.' }) }), publish: message => messages.push(message) })
+  reporter.start('titles', { enabled: true, every: 1 })
+  reporter.observe('titles', { tool: 'read_file' })
+  await reporter.iteration('titles', 1)
+  assert.equal(messages[0].title, 'Arquivos conferidos')
+  assert.equal(messages[0].text, 'Verifiquei os arquivos. Vou aplicar o ajuste.')
+  reporter.finish('titles')
 })
